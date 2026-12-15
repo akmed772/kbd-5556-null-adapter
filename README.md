@@ -19,10 +19,21 @@ Wire connection between 5550 and Arduino
 ------------------------
 
 ~~~
+Wire connection:
+
 IBM 5550    Arduino
    1 --------- 4
    2 --------- 5
-   4 --------- GND
-   5 --------- +5V
-               13  --- 1k ohm --- LED --- GND
+   4 --------- GND ----------------
+   5 --------- +5V                 |
+               13  --- 1k ohm --- LED (for debug)
+
+Female 5-pin DIN:
+    ------
+  /        \
+ /          \
+| 3o      1o |
+ \ 5o    4o /
+  \   2o   /  
+    ------
 ~~~
