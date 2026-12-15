@@ -19,7 +19,7 @@
 
 // comment out the following define if you're not running this on
 // an attiny85, maybe because you need debugging output.
-#define ATTINY85
+//#define ATTINY85
 
 
 
@@ -297,28 +297,32 @@ void setup() {
   Serial.begin(115200);
 #endif  
 
+  pinMode(P_PC_CLK, INPUT_PULLUP);  
+  pinMode(P_PC_DATA, OUTPUT);
+  digitalWrite(P_PC_DATA, 0);
+
   // Blink a little to let people know that we entered setup()
   pinMode(LED, OUTPUT);
   for (int i = 0; i < 3; i++) {
-    delay(200);
+    delay(100);
     digitalWrite(LED, HIGH);
-    delay(200);
+    delay(100);
     digitalWrite(LED, LOW);    
   }
 
-  pinMode(P_PC_CLK, OUTPUT);  
-  pinMode(P_PC_DATA, OUTPUT);
-  digitalWrite(P_PC_CLK,  1);
-  digitalWrite(P_PC_DATA, 0);
+ // pinMode(P_PC_DATA, INPUT_PULLUP);
+ // waitPin(P_PC_DATA, 1);
+ // pinMode(P_PC_CLK,  OUTPUT);  
+ // digitalWrite(P_PC_CLK,  1);
   
-  resetKbd();
+  //resetKbd();
 
   // Keyboard should already be using set 2, but better
   // safe than sorry.
   // Using set 2 from the PS/2 keyboard makes it easier 
   // to control translation in detail.
-  ps2SendCommand(PS2_CMD_SET_SCANCODE_SET);
-  ps2SendCommand(2);
+  //ps2SendCommand(PS2_CMD_SET_SCANCODE_SET);
+  //ps2SendCommand(2);
 }
 
 #define SKEW 0.8
@@ -439,14 +443,61 @@ void escape2Bytes() {
   }
 }
 
-void loop() { 
-  byte b = ps2Receive();
-  if (b == 0xe1) {
-    escape2Bytes();
-  } else if (b == 0xe0) {
-    b = ps2Receive();
-    handle(b, mappingE0);
-  } else {
-    handle(b, mapping);
+void checkHostReset() {
+ // pinMode(P_PC_CLK, INPUT_PULLUP);
+  uint8_t clk = digitalRead(P_PC_CLK);
+  if (clk == 0) {
+    delay(10);
+    clk = digitalRead(P_PC_CLK);
+    if (clk == 0) {//Is CLK low held >10ms?
+      //Received keyboard soft reset
+      digitalWrite(LED, HIGH);
+      //Pull CLK low and release DATA
+      pinMode(P_PC_CLK,  OUTPUT); 
+      pinMode(P_PC_DATA, INPUT_PULLUP);
+      digitalWrite(P_PC_CLK, 0);
+      //read DATA input
+      for (int i=0;i<9;i++) {
+        delayMicroseconds(50);
+        digitalWrite(P_PC_CLK, 1);
+        delayMicroseconds(50);
+        digitalWrite(P_PC_CLK, 0);
+      }
+      pinMode(P_PC_CLK, INPUT_PULLUP);
+      delayMicroseconds(50);
+      pinMode(P_PC_DATA, OUTPUT);
+      digitalWrite(P_PC_DATA, 0);
+      //Reply own keyboard ID
+      delay(300);//300ms wait for keyboard BAT
+      //pinMode(P_PC_DATA, OUTPUT);
+      //digitalWrite(P_PC_DATA, 0);
+      //digitalWrite(P_PC_CLK, 1);
+      //delay(1);
+      //waitPin(P_PC_DATA, 1);
+      pinMode(P_PC_CLK, OUTPUT);  
+      pcSend(0xA5);//Send keyboard ID A5-00-10
+      pcSend(0x00);
+      pcSend(0x10);
+      pinMode(P_PC_CLK, INPUT_PULLUP);
+      digitalWrite(P_PC_DATA, 0);
+      digitalWrite(LED, LOW);
+    }
   }
+//  pinMode(P_PC_CLK, OUTPUT);  
+ // pinMode(P_PC_DATA, OUTPUT);
+//  digitalWrite(P_PC_CLK,  1);
+}
+
+void loop() { 
+  delay(1);
+  checkHostReset();
+  //byte b = ps2Receive();
+  //if (b == 0xe1) {
+  //  escape2Bytes();
+  //} else if (b == 0xe0) {
+  //  b = ps2Receive();
+  //  handle(b, mappingE0);
+  //} else {
+  //  handle(b, mapping);
+  //}
 }
