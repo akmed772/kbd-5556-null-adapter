@@ -1,7 +1,7 @@
 /*
- * Convert PS/2 keyboard to IBM PC/XT keyboard.
+ * Null keyboard adapter for IBM 5550.
  * 
- * Copyright (c) 2018 Andreas Signer <asigner@gmail.com>
+ * Copyright (c) 2026 Akamaki
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -98,7 +98,7 @@ void checkHostReset() {
     if (clk == 0) {//Is CLK low held >10ms?
       //Received keyboard soft reset
       digitalWrite(LED, HIGH);
-      
+
       //Pull CLK low and release DATA
       pinMode(P_PC_CLK,  OUTPUT); 
       pinMode(P_PC_DATA, INPUT_PULLUP);
