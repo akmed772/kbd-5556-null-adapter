@@ -1,34 +1,16 @@
-ps2-to-xt-adapter
+Null keyboard adapter for IBM 5550
 =================
 
-When I bought an ancient IBM 5150 without a keyboard, I first assumed that I could just use one of my old PS/2 keyboards. Well, I learned that this is not true... So I built a small adapter that lets you use a PS/2 keyboard with an IBM 5150 or 5160 (XT) computer. It was a great learning experience :-)
+I obtained an IBM 5550 without a keyboard nor monitor. If it passes the keyboard identification, I can control the machine with a serial cable. So, I made it.
 
-How to build the adapter
+The code is derived from ps2-to-xt-adapter by asig. Use the Arduino IDE to build the code and upload it to an Arduino Uno. 
+
+Pinout of IBM 5550 keyboard connector
 ------------------------
-Building the adapter is quite simple. All you need is:
+Like the IBM PC-XT keyboard, a 5-pin DIN plug is used for that. The only difference between them is that 5550's have a speaker line to play the beep.
 
-1. a 5-pin DIN 41524 plug 
-2. a PS/2 socket
-3. an ATtiny85 microcontroller (optionally with socket)
-4. a prototype board
-
-Solder the PS/2 and DIN 41524 connectors according to the schematics and adapter.fzz
-
-Use the Arduino IDE to build the code and upload it to an ATtiny85. 
-
-Files
------
-
-|File                                                | Description                                                  |
-|----------------------------------------------------|--------------------------------------------------------------|
-| capture/*                                          | Bunch of protocol captures, captured with saleae Logc 1.2.18 |
-| schematics/adapter.fzz                             | schematics for the breadboard in Fritzing                    |
-| schematics/adapter_bb.png                          | PNG export of breadboard schematics                          |
-| schematics/adapter_bb.svg                          | SVG export of breadboard schematics                          |
-| schematics/DIN-Stecker-Pinbelegung-AT-Keyboard.svg | XT connector's pinout                                        |
-| schematics/ps2-pcb.svg                             | PS/2 connector's pinout                                      |
-| ps2-to-xt-adapter.ino                              | Code for the actual protocol conversion                      |
-| ScanCodeMapping.tsv                                | Tab-separated file containg the scan code mapping from XT to PS/2. Collected from all over the internet, most prominently from Adam Chapweske's PS/2 pages |
-| gen_mapping.py                                     | Python script that reads ScanCodeMapping.tsv and generates the translation tables used in ps2-to-xt-adapter.ino |
-| README.md                                          | This file.                                                   |
-
+1. Clock
+2. Data
+3. Speaker
+4. Ground
+5. +5V
