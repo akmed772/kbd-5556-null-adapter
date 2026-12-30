@@ -152,11 +152,18 @@ static inline int sgn(int val) {
   return (val < 0) ? -1 : ((val > 0) ? 1 : 0);
 }
 
-void waitPin(int pin, int val) {
-  while(digitalRead(pin) != val);
+bool waitPin(int pin, int val) {
+  long count = 0;
+  // while(digitalRead(pin) != val) ;
+  while(digitalRead(pin) != val) {
+    if (count > 1000000)
+      return false;
+    count++;
+  }
+  return true;
 }
 
-void ps2Send(byte val) {
+bool ps2Send(byte val) {
   #ifdef DEBUG
   Serial.print("--> PS/2: 0x");
   Serial.println(val, HEX);
@@ -164,62 +171,112 @@ void ps2Send(byte val) {
 
   pinMode(P_PS2_CLK, OUTPUT);  
   pinMode(P_PS2_DATA, OUTPUT);
- 
+
   byte parityBit = pgm_read_byte(&oddParityTable[val]);
   
   // From http://www.computer-engineering.org/ps2protocol/
 
+    #ifdef DEBUG
+    // Serial.println("1");
+    #endif
   // 1)   Bring the Clock line low for at least 100 microseconds. 
   digitalWrite(P_PS2_CLK, LOW);
   delayMicroseconds(110);
   
+    #ifdef DEBUG
+    // Serial.println("2");
+    #endif
   // 2)   Bring the Data line low. 
   digitalWrite(P_PS2_DATA, LOW);
 
+    #ifdef DEBUG
+    // Serial.println("3");
+    #endif
   // 3)   Release the Clock line. 
   digitalWrite(P_PS2_CLK, HIGH);
   pinMode(P_PS2_CLK, INPUT_PULLUP);  
 
+    #ifdef DEBUG
+    // Serial.println("4");
+    #endif
   // 4)   Wait for the device to bring the Clock line low. 
-  waitPin(P_PS2_CLK, LOW);
+   if(!waitPin(P_PS2_CLK, LOW))
+    goto skipsend;
 
+    #ifdef DEBUG
+    // Serial.println("5");
+    #endif
   for (int i = 0; i < 8; i++) {
     // 5)   Set/reset the Data line to send the first data bit 
     digitalWrite(P_PS2_DATA, val & 1);
     val = val >> 1;
 
     // 6)   Wait for the device to bring Clock high. 
-    waitPin(P_PS2_CLK, HIGH);
+    if(!waitPin(P_PS2_CLK, HIGH))
+    goto skipsend;
     
     // 7)   Wait for the device to bring Clock low. 
-    waitPin(P_PS2_CLK, LOW);
+    if(!waitPin(P_PS2_CLK, LOW))
+    goto skipsend;
 
     // 8)   Repeat steps 5-7 for the other seven data bits and the parity bit     
   }
   digitalWrite(P_PS2_DATA, parityBit);
-  waitPin(P_PS2_CLK, HIGH);
-  waitPin(P_PS2_CLK, LOW);
+  if(!waitPin(P_PS2_CLK, HIGH))
+    goto skipsend;
+  if(!waitPin(P_PS2_CLK, LOW))
+    goto skipsend;
 
+    #ifdef DEBUG
+    // Serial.println("9");
+    #endif
   // 9)   Release the Data line. 
   digitalWrite(P_PS2_DATA, HIGH);
   pinMode(P_PS2_DATA, INPUT_PULLUP);
 
+    #ifdef DEBUG
+    // Serial.println("10");
+    #endif
   // 10) Wait for the device to bring Data low. 
-  waitPin(P_PS2_DATA, LOW);
+  if(!waitPin(P_PS2_DATA, LOW))
+    goto skipsend;
 
+    #ifdef DEBUG
+    // Serial.println("11");
+    #endif
   // 11) Wait for the device to bring Clock  low. 
-  waitPin(P_PS2_CLK, LOW);
+  if(!waitPin(P_PS2_CLK, LOW))
+    goto skipsend;
 
+    #ifdef DEBUG
+    // Serial.println("12");
+    #endif
   // 12) Wait for the device to release Data and Clock
-  waitPin(P_PS2_DATA, HIGH);
-  waitPin(P_PS2_CLK, HIGH);
+  if(!waitPin(P_PS2_DATA, HIGH))
+    goto skipsend;
+  if(!waitPin(P_PS2_CLK, HIGH))
+    goto skipsend;
+
+    #ifdef DEBUG
+    Serial.println("13");
+    #endif
+  return true;
+
+skipsend:
+  Serial.println("Send timeout"); 
+  delay(1000);
+  return false;  
 }
 
 byte ps2Receive() {  
   byte val = 0;
   byte read = 0;
 
-  waitPin(P_PS2_CLK, LOW);
+    // #ifdef DEBUG
+    // Serial.println("R1");
+    // #endif
+  if(!waitPin(P_PS2_CLK, LOW))
+    goto failreceive;
 
   read = digitalRead(P_PS2_DATA);
   if (read != 0) {
@@ -229,17 +286,27 @@ byte ps2Receive() {
     #endif
   }
 
+    // #ifdef DEBUG
+    // Serial.println("R2");
+    // #endif
   val = 0;
   byte mask = 1;
   for (int i = 0; i < 8; i++) {
-    waitPin(P_PS2_CLK, HIGH);
-    waitPin(P_PS2_CLK, LOW);    
+    if(!waitPin(P_PS2_CLK, HIGH))
+      goto failreceive;
+    if(!waitPin(P_PS2_CLK, LOW))
+      goto failreceive;   
     read = digitalRead(P_PS2_DATA);
     val |= (read ? mask : 0);
     mask <<= 1;
   }
-  waitPin(P_PS2_CLK, HIGH);
-  waitPin(P_PS2_CLK, LOW);
+    // #ifdef DEBUG
+    // Serial.println("R3");
+    // #endif
+  if(!waitPin(P_PS2_CLK, HIGH))
+      goto failreceive;   
+  if(!waitPin(P_PS2_CLK, LOW))
+      goto failreceive;   
   byte parity = digitalRead(P_PS2_DATA);
 
   if (parity != pgm_read_byte(&oddParityTable[val])) {
@@ -249,8 +316,10 @@ byte ps2Receive() {
     #endif
   }
 
-  waitPin(P_PS2_CLK, HIGH);
-  waitPin(P_PS2_CLK, LOW);
+  if(!waitPin(P_PS2_CLK, HIGH))
+      goto failreceive;   
+  if(!waitPin(P_PS2_CLK, LOW))
+      goto failreceive;   
   read = digitalRead(P_PS2_DATA);
   if (read != 1) {
     // Stop bit not 1??? Can't happen... What should we do now?
@@ -259,7 +328,8 @@ byte ps2Receive() {
     #endif
   }
 
-  waitPin(P_PS2_CLK, HIGH);
+  if(!waitPin(P_PS2_CLK, HIGH))
+      goto failreceive;   
 
 #ifdef DEBUG
   Serial.print("<-- PS/2: 0x");  
@@ -267,10 +337,16 @@ byte ps2Receive() {
 #endif
 
   return val;
+
+failreceive:
+#ifdef DEBUG
+  Serial.println("Receive failed"); 
+#endif
+  return 0;
 }
 
 void ps2SendCommand(byte cmd) {
-  ps2Send(cmd);  
+  while(!ps2Send(cmd));  
   byte read = ps2Receive(); 
   if (read != PS2_ACK) {
     #ifdef DEBUG
@@ -281,25 +357,36 @@ void ps2SendCommand(byte cmd) {
 }
 
 void resetKbd() {
+retryreset:
   ps2SendCommand(PS2_CMD_RESET);
   byte read = ps2Receive();
   if (read != PS2_BAT_OK) {
     #ifdef DEBUG
     Serial.print("Bad BAT result! Expected: 0x"); Serial.print(PS2_BAT_OK, HEX);
     Serial.print(", received: 0x"); Serial.println(read, HEX);
-    #endif    
+    #endif
+    goto retryreset;
   }
 }
 void setup() {
 
 #ifdef DEBUG
   Serial.begin(115200);
+  Serial.println("Starting");
 #endif  
 
-  pinMode(P_PC_CLK, INPUT_PULLUP);  
-  pinMode(P_PC_DATA, OUTPUT);
-  digitalWrite(P_PC_DATA, 0);
-  // pinMode(P_DEBIN, INPUT_PULLUP);  
+  digitalWrite(P_PC_CLK, 1);
+  digitalWrite(P_PC_DATA, 1);
+  // digitalWrite(P_PC_CLK, 0);
+  // digitalWrite(P_PC_DATA, 0);
+  pinMode(P_PC_CLK, INPUT_PULLUP);
+  pinMode(P_PC_DATA, INPUT_PULLUP);
+  delay(5000);
+  // digitalWrite(P_PC_CLK, 0);
+  // digitalWrite(P_PC_DATA, 1);
+  // delay(3000);
+  // digitalWrite(P_PC_CLK, 1);
+  // digitalWrite(P_PC_DATA, 0);
 
   resetKbd();
   // Keyboard should already be using set 2, but better
@@ -309,6 +396,9 @@ void setup() {
   ps2SendCommand(PS2_CMD_SET_SCANCODE_SET);
   ps2SendCommand(2);
 
+  #ifdef DEBUG
+  Serial.println("PS/2 reset completed");
+  #endif
   // Blink a little to let people know that we entered setup()
   pinMode(LED, OUTPUT);
   for (int i = 0; i < 2; i++) {
@@ -458,13 +548,14 @@ void escape2Bytes() {
 
 void checkHostReset() {
  // pinMode(P_PC_CLK, INPUT_PULLUP);
-  uint8_t clk = digitalRead(P_PC_CLK);
-  if (clk == 0) {
+  pinMode(P_PC_DATA, INPUT);
+  if (!digitalRead(P_PC_CLK) && digitalRead(P_PC_DATA)) {
     delay(10);
-    clk = digitalRead(P_PC_CLK);
-    if (clk == 0) {//Is CLK low held >10ms?
+    if (!digitalRead(P_PC_CLK)) {//Is CLK low held >10ms?
       //Received keyboard soft reset
+  #ifdef DEBUG
       Serial.println("Received reset from host");
+  #endif
       digitalWrite(LED, HIGH);
 
       //Pull CLK low and release DATA
@@ -496,6 +587,7 @@ void checkHostReset() {
       digitalWrite(LED, LOW);
     }
   }
+  digitalWrite(P_PC_DATA, 0);
 }
 
 void checkPS2Data() {
